@@ -1,9 +1,12 @@
 package main
 
 import (
-	"bufio"
-	"io"
+	"fmt"
+	"log"
 	"os"
+	"strings"
+
+	"github.com/kljensen/snowball"
 )
 
 // take from page 12 to 50 in the harrypotter.pdf
@@ -31,62 +34,56 @@ import (
 // glove
 // worrd anologies - find anologies and nearist neighbours
 
-func readfile() {
-
-	// open input file
-	fi, err := os.Open("harrypotter.txt")
+// readfile returns the whole document at path as a string.
+func readfile(path string) (string, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
-		panic(err)
+		return "", err
 	}
-	// close fi on exit and check for its returned error
-	defer func() {
-		if err := fi.Close(); err != nil {
-			panic(err)
-		}
-	}()
-	// make a read buffer
-	r := bufio.NewReader(fi)
-
-	// open output file
-	fo, err := os.Create("output.txt")
-	if err != nil {
-		panic(err)
-	}
-	// close fo on exit and check for its returned error
-	defer func() {
-		if err := fo.Close(); err != nil {
-			panic(err)
-		}
-	}()
-	// make a write buffer
-	w := bufio.NewWriter(fo)
-
-	// make a buffer to keep chunks that are read
-	buf := make([]byte, 1024)
-	for {
-		// read a chunk
-		n, err := r.Read(buf)
-		if err != nil && err != io.EOF {
-			panic(err)
-		}
-		if n == 0 {
-			break
-		}
-
-		// write a chunk
-		if _, err := w.Write(buf[:n]); err != nil {
-			panic(err)
-		}
-	}
-
-	if err = w.Flush(); err != nil {
-		panic(err)
-	}
-
+	return string(data), nil
 }
 
 func main() {
-	readfile()
+	book, err := readfile("harrypotter.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// stopwords := []string{
+	// 	"the", "is", "an",
+	// }
+
+	// build vocallary
+	// Tolower case and splin
+	lowered := strings.ToLower(book)
+	//  remove special characters
+	r := strings.NewReplacer(".", "", "'", "", `"`, "", ",", "", "-", "", ";", "", "&", "", "?", "", "!", "", ":", "")
+	cleaned := r.Replace(lowered)
+
+	badOfWords := strings.Fields(cleaned)
+
+	fmt.Printf("%T ", badOfWords)
+	fmt.Println(len(badOfWords))
+	vocab := make(map[string]bool)
+	// stemming and add to vocab
+	for _, word := range badOfWords {
+		stemmed, err := snowball.Stem(word, "english", true)
+		if err == nil {
+			fmt.Println(stemmed) // Prints "accumul"
+			vocab[stemmed] = true
+		}
+
+	}
+
+	fmt.Println(vocab)
+	fmt.Println(len(vocab))
+	// unique := len(vocab)
+	// stem and lemetize
+
+	//  give each word a index
+
+	fmt.Println(err)
+
 }
 
 // Rong's paper; derive the SGNS gradient by hand
