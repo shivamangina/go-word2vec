@@ -9,30 +9,15 @@ import (
 	"github.com/kljensen/snowball"
 )
 
-// take from page 12 to 50 in the harrypotter.pdf
+//  Count vectorization
 
-// define what is count vectorization
-
-// Count vectorization converts a collection of text documents into a matrix
-// of word counts.
-//
+// Count vectorization converts a collection of text documents into a matrix of word counts.
 // Problem: machine learning algorithms need fixed-length numeric input, but
 // text is unstructured and varies in length.
 //
 // Given N documents, build a vocabulary V of unique tokens and return an
 // N x |V| matrix X, where X[i][j] is the number of times word j appears in
 // document i. Words not seen while building the vocabulary are ignored.
-
-// character based tokanisation
-
-// simple - stemmer and lemmetizor
-
-// tf-idf
-// write code without 1/n
-// then write with log
-// word2vec
-// glove
-// worrd anologies - find anologies and nearist neighbours
 
 // readfile returns the whole document at path as a string.
 func readfile(path string) (string, error) {
@@ -43,47 +28,74 @@ func readfile(path string) (string, error) {
 	return string(data), nil
 }
 
-func main() {
-	book, err := readfile("harrypotter.txt")
+func stem(word string) (string, error) {
+	stemmed, err := snowball.Stem(word, "english", true)
 	if err != nil {
-		log.Fatal(err)
+		return "", err
 	}
+	return stemmed, nil
+}
 
-	// stopwords := []string{
-	// 	"the", "is", "an",
-	// }
-
-	// build vocallary
+func clean(book string) (string, error) {
 	// Tolower case and splin
 	lowered := strings.ToLower(book)
 	//  remove special characters
 	r := strings.NewReplacer(".", "", "'", "", `"`, "", ",", "", "-", "", ";", "", "&", "", "?", "", "!", "", ":", "")
 	cleaned := r.Replace(lowered)
 
+	return cleaned, nil
+}
+
+func main() {
+	book, err := readfile("harrypotter.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// build vocallary
+	cleaned, err := clean(book)
 	badOfWords := strings.Fields(cleaned)
 
-	fmt.Printf("%T ", badOfWords)
-	fmt.Println(len(badOfWords))
 	vocab := make(map[string]bool)
 	// stemming and add to vocab
 	for _, word := range badOfWords {
-		stemmed, err := snowball.Stem(word, "english", true)
+		stemmed, err := stem(word)
 		if err == nil {
-			fmt.Println(stemmed) // Prints "accumul"
 			vocab[stemmed] = true
 		}
 
 	}
 
-	fmt.Println(vocab)
-	fmt.Println(len(vocab))
-	// unique := len(vocab)
-	// stem and lemetize
-
 	//  give each word a index
+	count := 0
+	indexed := make(map[string]int)
+	for word := range vocab {
+		indexed[word] = count
+		count++
+	}
 
-	fmt.Println(err)
+	// vectorize a sentence
+	sentence := "He turned away from Uncle Vernon to survey Harry"
+	pieces := strings.Split(sentence, " ")
+	// sparse array of counts: one position per vocab word, mostly zeros
+	sparse := make([]int, len(vocab))
+	for _, word := range pieces {
+		stemmed, err := stem(word)
+		if err != nil {
+			fmt.Print(err)
+		}
+		// skip words that are not in vocab
+		if i, ok := indexed[stemmed]; ok {
+			sparse[i]++
+		}
+	}
+
+	fmt.Println(sparse)
+	fmt.Println("vocab:", len(vocab), "array:", len(sparse))
+	for i, n := range sparse {
+		if n > 0 {
+			fmt.Printf("sparse[%d] = %d\n", i, n)
+		}
+	}
 
 }
-
-// Rong's paper; derive the SGNS gradient by hand
