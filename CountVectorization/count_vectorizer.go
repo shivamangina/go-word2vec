@@ -36,14 +36,63 @@ func stem(word string) (string, error) {
 	return stemmed, nil
 }
 
-func clean(book string) (string, error) {
+func tokenize(book string) ([]string, error) {
 	// Tolower case and splin
 	lowered := strings.ToLower(book)
 	//  remove special characters
 	r := strings.NewReplacer(".", "", "'", "", `"`, "", ",", "", "-", "", ";", "", "&", "", "?", "", "!", "", ":", "")
 	cleaned := r.Replace(lowered)
 
-	return cleaned, nil
+	badOfWords := strings.Fields(cleaned)
+	tokens := []string{}
+
+	// stemming and add to vocab
+	for _, word := range badOfWords {
+		stemmed, err := stem(word)
+		if err == nil {
+			tokens = append(tokens, stemmed)
+
+		}
+
+	}
+
+	return tokens, nil
+
+}
+
+func buildVocab(tokens []string) (map[string]int, []string, error) {
+	//  give each word a number, starting at 0
+	count := 0
+	vocab := make(map[string]int)
+	vocabArr := []string{} // vocabArr[id] is the word
+	for _, word := range tokens {
+		if _, ok := vocab[word]; !ok {
+			vocab[word] = count
+			vocabArr = append(vocabArr, word)
+			count++
+		}
+
+	}
+
+	return vocab, vocabArr, nil
+
+}
+
+func fit(sentence string, vocab map[string]int) ([]int, error) {
+	tokens, _ := tokenize(sentence)
+	sparse := make([]int, len(vocab)) // sparse[id] is the count
+
+	fmt.Println(tokens)
+
+	for _, word := range tokens {
+		// skip words that are not in vocab (tokenize has already stemmed them)
+		if id, ok := vocab[word]; ok {
+			sparse[id]++
+		}
+	}
+
+	return sparse, nil
+
 }
 
 func main() {
@@ -52,49 +101,26 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// build vocallary
-	cleaned, err := clean(book)
-	badOfWords := strings.Fields(cleaned)
-
-	vocab := make(map[string]bool)
-	// stemming and add to vocab
-	for _, word := range badOfWords {
-		stemmed, err := stem(word)
-		if err == nil {
-			vocab[stemmed] = true
-		}
-
+	// tokenize
+	tokens, err := tokenize(book)
+	if err != nil {
+		fmt.Println("unable to tokenize")
 	}
 
-	//  give each word a index
-	count := 0
-	indexed := make(map[string]int)
-	for word := range vocab {
-		indexed[word] = count
-		count++
+	// build vocab
+	vocab, vocabArr, err := buildVocab(tokens)
+	if err != nil {
+		fmt.Println("unable to build vocab")
 	}
 
 	// vectorize a sentence
-	sentence := "He turned away from Uncle Vernon to survey Harry"
-	pieces := strings.Split(sentence, " ")
-	// sparse array of counts: one position per vocab word, mostly zeros
-	sparse := make([]int, len(vocab))
-	for _, word := range pieces {
-		stemmed, err := stem(word)
-		if err != nil {
-			fmt.Print(err)
-		}
-		// skip words that are not in vocab
-		if i, ok := indexed[stemmed]; ok {
-			sparse[i]++
-		}
-	}
+	sentence := "He turned away from Uncle Vernon to survey Harry and turned me up"
+	sparse, err := fit(sentence, vocab)
 
-	fmt.Println(sparse)
 	fmt.Println("vocab:", len(vocab), "array:", len(sparse))
-	for i, n := range sparse {
+	for id, n := range sparse {
 		if n > 0 {
-			fmt.Printf("sparse[%d] = %d\n", i, n)
+			fmt.Printf("id %d = %d (%s)\n", id, n, vocabArr[id])
 		}
 	}
 
