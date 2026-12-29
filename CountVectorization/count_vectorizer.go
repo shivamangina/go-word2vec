@@ -1,9 +1,10 @@
-package main
+package countvectorization
 
 import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/kljensen/snowball"
@@ -60,29 +61,24 @@ func tokenize(book string) ([]string, error) {
 
 }
 
-func buildVocab(tokens []string) (map[string]int, []string, error) {
-	//  give each word a number, starting at 0
-	count := 0
-	vocab := make(map[string]int)
-	vocabArr := []string{} // vocabArr[id] is the word
-	for _, word := range tokens {
-		if _, ok := vocab[word]; !ok {
-			vocab[word] = count
-			vocabArr = append(vocabArr, word)
-			count++
-		}
+func buildVocab(tokens []string) (map[string]int, error) {
+	// sort the words and drop duplicates
+	words := slices.Clone(tokens) // copy, so the caller's tokens keep their order
+	slices.Sort(words)
+	words = slices.Compact(words)
 
+	//  give each word a number, starting at 0
+	vocab := make(map[string]int, len(words))
+	for id, word := range words {
+		vocab[word] = id
 	}
 
-	return vocab, vocabArr, nil
-
+	return vocab, nil
 }
 
 func fit(sentence string, vocab map[string]int) ([]int, error) {
 	tokens, _ := tokenize(sentence)
 	sparse := make([]int, len(vocab)) // sparse[id] is the count
-
-	fmt.Println(tokens)
 
 	for _, word := range tokens {
 		// skip words that are not in vocab (tokenize has already stemmed them)
@@ -95,7 +91,7 @@ func fit(sentence string, vocab map[string]int) ([]int, error) {
 
 }
 
-func main() {
+func Count_vectorizer(document_path string) []int {
 	book, err := readfile("harrypotter.txt")
 	if err != nil {
 		log.Fatal(err)
@@ -108,20 +104,55 @@ func main() {
 	}
 
 	// build vocab
-	vocab, vocabArr, err := buildVocab(tokens)
+	vocab, err := buildVocab(tokens)
 	if err != nil {
 		fmt.Println("unable to build vocab")
 	}
 
 	// vectorize a sentence
-	sentence := "He turned away from Uncle Vernon to survey Harry and turned me up"
+
+	sentence, err := readfile(document_path)
 	sparse, err := fit(sentence, vocab)
 
-	fmt.Println("vocab:", len(vocab), "array:", len(sparse))
-	for id, n := range sparse {
-		if n > 0 {
-			fmt.Printf("id %d = %d (%s)\n", id, n, vocabArr[id])
-		}
+	// fmt.Println("vocab:", len(vocab), "array:", len(sparse))
+	// for id, n := range sparse {
+	// 	if n > 0 {
+	// 		fmt.Printf("id %d = %d (%s)\n", id, n, vocabArr[id])
+	// 	}
+	// }
+
+	return sparse
+}
+
+// CountChapters splits the book into chapters and returns one row of word
+// counts per chapter, plus the vocabulary (word -> id).
+func CountChapters(path string) ([][]int, map[string]int) {
+	book, err := readfile(path)
+	if err != nil {
+		log.Fatal(err)
 	}
 
+	// everything before the first heading is the title page, so skip it
+	chapters := strings.Split(book, "- CHAPTER ")[1:]
+
+	// build the vocab from the chapters only, so every word is in at least one
+	tokens, err := tokenize(strings.Join(chapters, "\n"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	vocab, err := buildVocab(tokens)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	counts := [][]int{}
+	for _, chapter := range chapters {
+		row, err := fit(chapter, vocab)
+		if err != nil {
+			log.Fatal(err)
+		}
+		counts = append(counts, row)
+	}
+
+	return counts, vocab
 }
