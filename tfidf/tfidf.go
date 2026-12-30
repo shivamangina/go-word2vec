@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"math"
 
-	countvectorization "go-word2vec/CountVectorization"
+	countvectorization "go-word2vec/countvectorization"
 )
 
 // import the count vectorizer
